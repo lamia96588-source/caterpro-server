@@ -5,17 +5,26 @@ import { env } from "./config/env.js";
 import { errorHandler, unknownRoute } from "./http/errors.js";
 import { accountRoutes } from "./modules/account/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
+import { assistantRoutes } from "./modules/assistant/routes.js";
 import { bookingRoutes } from "./modules/bookings/routes.js";
 import { categoryRoutes } from "./modules/categories/routes.js";
 import { contactRoutes } from "./modules/contact/routes.js";
 import { managerRoutes } from "./modules/manager/routes.js";
+import { notificationRoutes } from "./modules/notifications/routes.js";
 import { packageRoutes } from "./modules/packages/routes.js";
 import { paymentRoutes } from "./modules/payments/routes.js";
+import { stripeWebhook } from "./modules/payments/webhook.js";
+import { reviewRoutes } from "./modules/reviews/routes.js";
 
 export const app = express();
 
+// Behind Vercel's proxy, req.ip is the visitor and not the proxy
+if (process.env.VERCEL) app.set("trust proxy", 1);
+
 app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL }));
+// Stripe signs the exact bytes, so this route must run before the JSON parser
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), stripeWebhook);
 app.use(express.json({ limit: "200kb" }));
 
 app.get("/", (_req, res) => {
@@ -28,6 +37,9 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/account", accountRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/assistant", assistantRoutes);
 app.use("/api/manager", managerRoutes);
 app.use("/api/admin", adminRoutes);
 
