@@ -3,7 +3,7 @@
 REST API for CaterPro, a platform for finding and booking catering services.
 Built with Express 5, TypeScript and MongoDB.
 
-- Live API: added after the first deployment
+- Live API: https://caterpro-catering-api.vercel.app
 - Website repository: [caterpro-client](https://github.com/lamia96588-source/caterpro-client)
 
 ## Key features
