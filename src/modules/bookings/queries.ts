@@ -1,8 +1,16 @@
 import type { Filter } from "mongodb";
 import { z } from "zod";
-import { bookings, type BookingDoc, type BookingStatus } from "../../db/collections.js";
+import {
+  bookings,
+  type BookingDoc,
+  type BookingStatus,
+  type BusinessDoc,
+  type ReviewDoc,
+  type UserDoc,
+} from "../../db/collections.js";
 import { conflict, notFound } from "../../http/errors.js";
 import { findPage, pageQuery } from "../../http/pagination.js";
+import { notifyStatus } from "../notifications/booking-news.js";
 import { joinBusiness } from "../packages/queries.js";
 
 export const ACTIVE: BookingStatus[] = ["confirmed", "preparing", "in_progress"];
@@ -14,6 +22,19 @@ export const isAwaitingPayment = {
     { $not: [{ $in: ["$paymentStatus", ["paid", "refunded"]] }] },
   ],
 };
+
+const joinReview = [
+  {
+    $lookup: {
+      from: "reviews",
+      localField: "_id",
+      foreignField: "bookingId",
+      pipeline: [{ $project: { _id: 0, rating: 1, comment: 1, createdAt: 1 } }],
+      as: "review",
+    },
+  },
+  { $set: { review: { $first: "$review" } } },
+];
 
 /** The tabs people see. Each one covers one or more statuses. */
 const groups = {
@@ -61,8 +82,16 @@ export function listBookings(owner: Filter<BookingDoc>, query: unknown) {
   });
 }
 
+export interface BookingWithPeople extends BookingDoc {
+  customer?: Pick<UserDoc, "name" | "email" | "image">;
+  business?: Omit<BusinessDoc, "_id" | "managerId">;
+  review?: Pick<ReviewDoc, "rating" | "comment" | "createdAt">;
+}
+
 export async function findBooking(filter: Filter<BookingDoc>) {
-  const [booking] = await bookings.aggregate([{ $match: filter }, ...joinPeople]).toArray();
+  const [booking] = await bookings
+    .aggregate<BookingWithPeople>([{ $match: filter }, ...joinPeople, ...joinReview])
+    .toArray();
   if (!booking) throw notFound("This booking");
   return booking;
 }
@@ -89,5 +118,7 @@ export async function moveBooking(
     await findBooking(filter); // 404 when it is not theirs
     throw conflict("This booking has already changed. Refresh the page to see its status.");
   }
-  return findBooking(filter);
+  const booking = await findBooking(filter);
+  await notifyStatus(booking);
+  return booking;
 }

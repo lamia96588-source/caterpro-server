@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
+import { MongoServerError } from "mongodb";
 import { ZodError } from "zod";
 
 export class HttpError extends Error {
@@ -23,6 +24,13 @@ export const notFound = (what: string) =>
   new HttpError(404, "not_found", `${what} was not found.`);
 export const conflict = (message: string) =>
   new HttpError(409, "conflict", message);
+
+export const unavailable = (message: string) =>
+  new HttpError(503, "unavailable", message);
+
+/** MongoDB refused a second document with the same unique value. */
+export const isDuplicate = (error: unknown) =>
+  error instanceof MongoServerError && error.code === 11000;
 
 export const unknownRoute: RequestHandler = () => {
   throw notFound("This endpoint");

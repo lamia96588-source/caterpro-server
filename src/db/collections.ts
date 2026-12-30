@@ -130,7 +130,10 @@ export interface BookingDoc {
 
 export interface PaymentDoc {
   _id: ObjectId;
+  /** Our own reference, shown to people. */
   transactionId: string;
+  stripeSessionId?: string;
+  stripePaymentIntentId?: string;
   bookingId: ObjectId;
   bookingCode: string;
   packageName: string;
@@ -141,6 +144,36 @@ export interface PaymentDoc {
   status: PaymentStatus;
   createdAt: Date;
   paidAt: Date | null;
+}
+
+/** One per completed booking. */
+export interface ReviewDoc {
+  _id: ObjectId;
+  bookingId: ObjectId;
+  packageId: ObjectId;
+  managerId: ObjectId;
+  customerId: ObjectId;
+  rating: number;
+  comment: string;
+  createdAt: Date;
+}
+
+export interface NotificationDoc {
+  _id: ObjectId;
+  /** The event and the person, so a repeated event is saved once. */
+  key: string;
+  userId: ObjectId;
+  bookingId: ObjectId;
+  title: string;
+  text: string;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
+export interface RateLimitDoc {
+  _id: string;
+  count: number;
+  expiresAt: Date;
 }
 
 export const CONTACT_TOPICS = ["booking", "partner", "payment", "other"] as const;
@@ -161,6 +194,9 @@ export const categories = db.collection<CategoryDoc>("categories");
 export const packages = db.collection<PackageDoc>("packages");
 export const bookings = db.collection<BookingDoc>("bookings");
 export const payments = db.collection<PaymentDoc>("payments");
+export const reviews = db.collection<ReviewDoc>("reviews");
+export const notifications = db.collection<NotificationDoc>("notifications");
+export const rateLimits = db.collection<RateLimitDoc>("rateLimits");
 export const contactMessages =
   db.collection<ContactMessageDoc>("contactMessages");
 
@@ -180,6 +216,19 @@ export async function createIndexes() {
     payments.createIndex({ transactionId: 1 }, { unique: true }),
     payments.createIndex({ customerId: 1, createdAt: -1 }),
     payments.createIndex({ managerId: 1, createdAt: -1 }),
+    // The database itself refuses a second open or paid payment for one booking
+    payments.createIndex(
+      { bookingId: 1, status: 1 },
+      { unique: true, partialFilterExpression: { status: { $in: ["pending", "paid"] } } },
+    ),
+    payments.createIndex({ stripeSessionId: 1 }, { sparse: true }),
+    payments.createIndex({ stripePaymentIntentId: 1 }, { sparse: true }),
+    reviews.createIndex({ bookingId: 1 }, { unique: true }),
+    reviews.createIndex({ packageId: 1, createdAt: -1 }),
+    reviews.createIndex({ rating: -1, createdAt: -1 }),
+    notifications.createIndex({ key: 1 }, { unique: true }),
+    notifications.createIndex({ userId: 1, createdAt: -1 }),
+    rateLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     contactMessages.createIndex({ isHandled: 1, createdAt: -1 }),
     packages.createIndex({ isFeatured: 1, createdAt: -1 }),
   ]);
