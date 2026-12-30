@@ -8,6 +8,7 @@ import { bookingRoutes } from "./modules/bookings/routes.js";
 import { adminCategoryRoutes } from "./modules/categories/admin-routes.js";
 import { categoryRoutes } from "./modules/categories/routes.js";
 import { contactRoutes } from "./modules/contact/routes.js";
+import { managerRoutes } from "./modules/manager/routes.js";
 import { packageRoutes } from "./modules/packages/routes.js";
 import { paymentRoutes } from "./modules/payments/routes.js";
 
@@ -27,6 +28,7 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/account", accountRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/manager", managerRoutes);
 app.use("/api/admin/categories", adminCategoryRoutes);
 
 app.use(unknownRoute);
