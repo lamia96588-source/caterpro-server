@@ -1,14 +1,12 @@
 import { Router } from "express";
 import { MongoServerError, ObjectId } from "mongodb";
 import { z } from "zod";
-import { requireRole, requireUser } from "../../access/guards.js";
 import { categories, packages } from "../../db/collections.js";
 import { conflict, notFound } from "../../http/errors.js";
 import { toObjectId } from "../../http/object-id.js";
 
+/** Mounted under /api/admin, which already checks the role. */
 export const adminCategoryRoutes = Router();
-
-adminCategoryRoutes.use(requireUser, requireRole("admin"));
 
 const categoryInput = z.strictObject({
   name: z.string().trim().min(3, "Use at least 3 characters.").max(50),
@@ -66,7 +64,7 @@ adminCategoryRoutes.patch("/:id", async (req, res) => {
 
 adminCategoryRoutes.delete("/:id", async (req, res) => {
   const _id = toObjectId(req.params.id, "This category");
-  if (await packages.findOne({ categoryId: _id }, { projection: { _id: 1 } })) {
+  if (await packages.findOne({ categoryId: _id, archivedAt: null }, { projection: { _id: 1 } })) {
     throw conflict("Packages still use this category. Move them first.");
   }
   const { deletedCount } = await categories.deleteOne({ _id });
