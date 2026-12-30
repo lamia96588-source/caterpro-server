@@ -10,6 +10,7 @@ import {
   createIndexes,
   packages,
   payments,
+  reviews,
   users,
   type BookingDoc,
   type BookingStatus,
@@ -152,6 +153,36 @@ try {
         paidAt: payment === "failed" ? null : paidAt,
       });
     }
+  }
+
+  // Marked as demo in the text itself, so nobody takes them for real customers
+  const comments: [stars: number, comment: string][] = [
+    [5, "Demo review: the food was hot when it reached the table, and there was enough for everyone."],
+    [4, "Demo review: polite servers and tasty food. The dessert came a little late."],
+    [5, "Demo review: the price was exactly what the booking said. Easy to pay afterwards."],
+    [3, "Demo review: good food, but the setup took longer than planned."],
+  ];
+  const paid = await bookings
+    .find({ code: /^CP-DEMO/, status: "completed", paymentStatus: "paid" })
+    .sort({ eventAt: -1 })
+    .limit(8)
+    .toArray();
+  for (const [index, booking] of paid.entries()) {
+    const [rating, comment] = comments[index % comments.length]!;
+    await reviews.updateOne(
+      { bookingId: booking._id },
+      {
+        $setOnInsert: {
+          packageId: booking.packageId,
+          managerId: booking.managerId,
+          customerId: booking.customerId,
+          rating,
+          comment,
+          createdAt: new Date(Math.min(booking.eventAt.getTime() + 2 * DAY_MS, now)),
+        },
+      },
+      { upsert: true },
+    );
   }
   console.log(`Added ${added} demo bookings.`);
 } finally {

@@ -49,7 +49,7 @@ beforeAll(async () => {
     makePayment({}),
     makePayment({ status: "failed", paidAt: null }),
     makePayment({ status: "refunded", amount: 900 }),
-    makePayment({ amount: 700, paidAt: new Date(now.getTime() - 800 * 86_400_000) }), // too old for the chart
+    makePayment({ bookingId: new ObjectId(), amount: 700, paidAt: new Date(now.getTime() - 800 * 86_400_000) }), // too old for the chart
   ]);
 });
 afterAll(clearTestData);

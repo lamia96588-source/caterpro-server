@@ -30,7 +30,15 @@ Demo accounts, all with your `SEED_PASSWORD`: `admin@caterpro.test`,
 | POST, GET | `/api/bookings` | Customer |
 | GET | `/api/bookings/summary`, `/api/bookings/:id` | Customer |
 | POST | `/api/bookings/:id/cancel` | Customer, while pending |
+| POST | `/api/bookings/:id/pay` | Customer, after the event is completed |
+| POST | `/api/bookings/:id/review` | Customer, once, after the event is completed |
 | GET | `/api/payments` | Customer, Manager |
+| POST | `/api/payments/confirm` | Customer, on return from Stripe |
+| POST | `/api/payments/webhook` | Stripe only, signature checked |
+| GET | `/api/packages/:id/reviews`, `/api/reviews` | Everyone |
+| GET | `/api/notifications`, `/api/notifications/unread` | Logged-in users |
+| POST | `/api/notifications/read` | Logged-in users |
+| POST | `/api/assistant` | Everyone, 20 messages per 10 minutes |
 | GET | `/api/manager/summary` | Manager |
 | PUT | `/api/manager/business` | Manager |
 | GET, POST | `/api/manager/packages` | Manager |
@@ -61,6 +69,27 @@ popular packages, bookings per manager and completed bookings awaiting payment.
 
 `npm run seed:history` adds a year of demo bookings and payments, all marked `DEMO`.
 Use it for a demo site only.
+
+## Payment
+
+Payment uses Stripe Checkout in test mode. Put `STRIPE_SECRET_KEY` in `.env`.
+
+1. After an event is completed, the customer asks for the payment page. The amount comes from the booking.
+2. Stripe takes the card. No card number reaches this API.
+3. The webhook and the return page both ask Stripe for the result, and only that answer marks a booking as paid.
+4. A unique index allows one open and one paid payment per booking.
+
+For the webhook on your computer, run
+`stripe listen --forward-to localhost:5050/api/payments/webhook` and copy the
+secret it prints into `STRIPE_WEBHOOK_SECRET`. On a live site, add the events
+`checkout.session.completed`, `checkout.session.expired` and `charge.refunded`.
+A full refund made in the Stripe dashboard is saved here through the last one.
+
+## CaterPro Assistant
+
+The chatbot uses Gemini. Put `GEMINI_API_KEY` in `.env`. The model gets the packages
+that are on sale now and answers with package codes. Names, prices and totals on the
+cards come from the database. An answer that mentions any other amount is replaced.
 
 ## Security
 
