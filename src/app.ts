@@ -3,6 +3,8 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, unknownRoute } from "./http/errors.js";
+import { categoryRoutes } from "./modules/categories/routes.js";
+import { packageRoutes } from "./modules/packages/routes.js";
 
 export const app = express();
 
@@ -13,6 +15,9 @@ app.use(express.json({ limit: "200kb" }));
 app.get("/", (_req, res) => {
   res.json({ service: "CaterPro API", status: "ok" });
 });
+
+app.use("/api/categories", categoryRoutes);
+app.use("/api/packages", packageRoutes);
 
 app.use(unknownRoute);
 app.use(errorHandler);
