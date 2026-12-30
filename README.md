@@ -25,6 +25,7 @@ Demo accounts, all with your `SEED_PASSWORD`: `admin@caterpro.test`,
 | --- | --- | --- |
 | GET | `/api/categories` | Everyone |
 | GET | `/api/packages`, `/api/packages/featured`, `/api/packages/:id` | Everyone |
+| POST | `/api/contact` | Everyone |
 | GET, PATCH | `/api/account` | Logged-in users |
 | POST | `/api/admin/categories` | Admin |
 | PATCH, DELETE | `/api/admin/categories/:id` | Admin |

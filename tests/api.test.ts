@@ -198,3 +198,23 @@ describe("roles", () => {
     expect(bad.body.error.fields.phone).toBe("Enter a valid phone number.");
   });
 });
+
+describe("contact form", () => {
+  const message = {
+    name: "Rafi",
+    email: "rafi@example.test",
+    topic: "partner",
+    message: "I run a kitchen in Uttara and want to join.",
+  };
+
+  it("saves a valid message and explains what is wrong with a bad one", async () => {
+    await request(app).post("/api/contact").send(message).expect(201);
+    expect(await db.collection("contactMessages").countDocuments()).toBe(1);
+
+    const bad = await request(app)
+      .post("/api/contact")
+      .send({ ...message, email: "nope", message: "short" })
+      .expect(400);
+    expect(Object.keys(bad.body.error.fields).sort()).toEqual(["email", "message"]);
+  });
+});

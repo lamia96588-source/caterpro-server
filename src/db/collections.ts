@@ -77,10 +77,24 @@ export interface PackageDoc {
   updatedAt: Date;
 }
 
+export const CONTACT_TOPICS = ["booking", "partner", "payment", "other"] as const;
+
+export interface ContactMessageDoc {
+  _id: ObjectId;
+  name: string;
+  email: string;
+  topic: (typeof CONTACT_TOPICS)[number];
+  message: string;
+  isHandled: boolean;
+  createdAt: Date;
+}
+
 export const users = db.collection<UserDoc>("user");
 export const businesses = db.collection<BusinessDoc>("businesses");
 export const categories = db.collection<CategoryDoc>("categories");
 export const packages = db.collection<PackageDoc>("packages");
+export const contactMessages =
+  db.collection<ContactMessageDoc>("contactMessages");
 
 export async function createIndexes() {
   await Promise.all([
@@ -89,6 +103,7 @@ export async function createIndexes() {
     categories.createIndex({ slug: 1 }, { unique: true }),
     packages.createIndex({ managerId: 1 }),
     packages.createIndex({ categoryId: 1, pricePerPerson: 1 }),
+    contactMessages.createIndex({ isHandled: 1, createdAt: -1 }),
     packages.createIndex({ isFeatured: 1, createdAt: -1 }),
   ]);
 }
