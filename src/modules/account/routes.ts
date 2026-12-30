@@ -16,7 +16,13 @@ const profileInput = z
       .trim()
       .regex(/^\+?[\d\s-]{7,18}$/, "Enter a valid phone number."),
     address: z.string().trim().max(160),
-    image: z.url({ protocol: /^https$/, error: "Use an https image link." }),
+    image: z.union(
+      [
+        z.literal("").transform(() => null), // An empty box removes the photo
+        z.url({ protocol: /^https$/ }).max(500),
+      ],
+      "Use an https image link.",
+    ),
   })
   .partial();
 
