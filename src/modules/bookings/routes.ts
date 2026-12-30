@@ -13,6 +13,9 @@ import {
 import { HttpError, notFound } from "../../http/errors.js";
 import { toObjectId } from "../../http/object-id.js";
 import { countIf, sumIf } from "../../db/aggregation.js";
+import { notifyStatus } from "../notifications/booking-news.js";
+import { startPayment } from "../payments/checkout.js";
+import { addReview } from "../reviews/reviews.js";
 import { publicPackages } from "../packages/queries.js";
 import { daysFromToday, toEventTime } from "./event-time.js";
 import { ACTIVE, findBooking, listBookings, moveBooking } from "./queries.js";
@@ -83,6 +86,7 @@ bookingRoutes.post("/", async (req, res) => {
     updatedAt: now,
   };
   await bookings.insertOne(booking);
+  await notifyStatus(booking);
   res.status(201).json({ data: await findBooking({ _id: booking._id }) });
 });
 
@@ -139,4 +143,13 @@ bookingRoutes.get("/:id", async (req, res) => {
 
 bookingRoutes.post("/:id/cancel", async (req, res) => {
   res.json({ data: await moveBooking(ownBooking(req), "pending", "cancelled") });
+});
+
+/** Answers with the address of the Stripe payment page. The amount is never sent by the browser. */
+bookingRoutes.post("/:id/pay", async (req, res) => {
+  res.json({ data: { url: await startPayment(ownBooking(req), currentUser(req)) } });
+});
+
+bookingRoutes.post("/:id/review", async (req, res) => {
+  res.status(201).json({ data: await addReview(ownBooking(req), req.body) });
 });
