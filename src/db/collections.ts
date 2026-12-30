@@ -77,6 +77,68 @@ export interface PackageDoc {
   updatedAt: Date;
 }
 
+export const EVENT_TYPES = [
+  "Wedding",
+  "Corporate event",
+  "Birthday party",
+  "Outdoor event",
+  "Family gathering",
+  "Other",
+] as const;
+
+export const BOOKING_STATUSES = [
+  "pending",
+  "confirmed",
+  "preparing",
+  "in_progress",
+  "completed",
+  "rejected",
+  "cancelled",
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+export const PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export interface BookingDoc {
+  _id: ObjectId;
+  /** Short reference people can read out on the phone. */
+  code: string;
+  customerId: ObjectId;
+  managerId: ObjectId;
+  packageId: ObjectId;
+  /** A copy from the day of booking. Later edits to the package do not change it. */
+  package: Pick<PackageDoc, "name" | "pricePerPerson" | "menu"> & { image: string };
+  eventType: (typeof EVENT_TYPES)[number];
+  eventAt: Date;
+  location: string;
+  phone: string;
+  guests: number;
+  instructions: string;
+  totalAmount: number;
+  status: BookingStatus;
+  paymentStatus: PaymentStatus;
+  history: { status: BookingStatus; at: Date }[];
+  rejectionReason?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PaymentDoc {
+  _id: ObjectId;
+  transactionId: string;
+  bookingId: ObjectId;
+  bookingCode: string;
+  packageName: string;
+  customerId: ObjectId;
+  managerId: ObjectId;
+  amount: number;
+  method: string | null;
+  status: PaymentStatus;
+  createdAt: Date;
+  paidAt: Date | null;
+}
+
 export const CONTACT_TOPICS = ["booking", "partner", "payment", "other"] as const;
 
 export interface ContactMessageDoc {
@@ -93,6 +155,8 @@ export const users = db.collection<UserDoc>("user");
 export const businesses = db.collection<BusinessDoc>("businesses");
 export const categories = db.collection<CategoryDoc>("categories");
 export const packages = db.collection<PackageDoc>("packages");
+export const bookings = db.collection<BookingDoc>("bookings");
+export const payments = db.collection<PaymentDoc>("payments");
 export const contactMessages =
   db.collection<ContactMessageDoc>("contactMessages");
 
@@ -103,6 +167,12 @@ export async function createIndexes() {
     categories.createIndex({ slug: 1 }, { unique: true }),
     packages.createIndex({ managerId: 1 }),
     packages.createIndex({ categoryId: 1, pricePerPerson: 1 }),
+    bookings.createIndex({ code: 1 }, { unique: true }),
+    bookings.createIndex({ customerId: 1, createdAt: -1 }),
+    bookings.createIndex({ managerId: 1, status: 1, eventAt: 1 }),
+    payments.createIndex({ transactionId: 1 }, { unique: true }),
+    payments.createIndex({ customerId: 1, createdAt: -1 }),
+    payments.createIndex({ managerId: 1, createdAt: -1 }),
     contactMessages.createIndex({ isHandled: 1, createdAt: -1 }),
     packages.createIndex({ isFeatured: 1, createdAt: -1 }),
   ]);

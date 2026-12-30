@@ -6,6 +6,8 @@ export class HttpError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Messages by field name, shown under the form inputs. */
+    readonly fields?: Record<string, string>,
   ) {
     super(message);
   }
@@ -39,9 +41,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   }
 
   if (error instanceof HttpError) {
-    res
-      .status(error.status)
-      .json({ error: { code: error.code, message: error.message } });
+    const { status, code, message, fields } = error;
+    res.status(status).json({ error: { code, message, fields } });
     return;
   }
 
