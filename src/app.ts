@@ -45,3 +45,6 @@ app.use("/api/admin", adminRoutes);
 
 app.use(unknownRoute);
 app.use(errorHandler);
+
+// Vercel may pick this file or index.ts as the entry, and needs a default export
+export default app;
