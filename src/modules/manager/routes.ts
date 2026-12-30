@@ -3,7 +3,7 @@ import { z } from "zod";
 import { currentUser, requireRole, requireUser } from "../../access/guards.js";
 import { countIf, sumIf } from "../../db/aggregation.js";
 import { bookings, businesses, packages, payments } from "../../db/collections.js";
-import { ACTIVE } from "../bookings/queries.js";
+import { ACTIVE, isAwaitingPayment } from "../bookings/queries.js";
 import { managerBookingRoutes } from "./booking-routes.js";
 import { managerPackageRoutes } from "./package-routes.js";
 
@@ -12,10 +12,6 @@ export const managerRoutes = Router();
 managerRoutes.use(requireUser, requireRole("manager"));
 managerRoutes.use("/packages", managerPackageRoutes);
 managerRoutes.use("/bookings", managerBookingRoutes);
-
-const isAwaitingPayment = {
-  $and: [{ $eq: ["$status", "completed"] }, { $ne: ["$paymentStatus", "paid"] }],
-};
 
 managerRoutes.get("/summary", async (req, res) => {
   const managerId = currentUser(req)._id;

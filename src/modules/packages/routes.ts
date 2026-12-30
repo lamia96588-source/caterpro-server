@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Filter, Sort } from "mongodb";
 import { z } from "zod";
+import { containsText } from "../../db/filters.js";
 import { categories, packages, type PackageDoc } from "../../db/collections.js";
 import { notFound } from "../../http/errors.js";
 import { toObjectId } from "../../http/object-id.js";
@@ -31,13 +32,11 @@ const sortOrders: Record<z.infer<typeof listQuery>["sort"], Sort> = {
   "price-desc": { pricePerPerson: -1, _id: 1 },
 };
 
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 packageRoutes.get("/", async (req, res) => {
   const { search, category, minPrice, maxPrice, sort, page, limit } = listQuery.parse(req.query);
   const match: Filter<PackageDoc> = { ...publicPackages };
 
-  if (search) match.name = { $regex: escapeRegex(search), $options: "i" };
+  if (search) match.name = containsText(search);
   if (minPrice !== undefined || maxPrice !== undefined) {
     match.pricePerPerson = {
       ...(minPrice !== undefined && { $gte: minPrice }),
@@ -82,7 +81,7 @@ packageRoutes.get("/:id", async (req, res) => {
       { $match: { ...publicPackages, _id } },
       ...joinCategory,
       ...joinBusiness,
-      { $unset: ["isHidden", "archivedAt", "managerId", "categoryId"] },
+      { $unset: ["isHidden", "isSuspended", "archivedAt", "managerId", "categoryId"] },
     ])
     .toArray();
 

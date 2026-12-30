@@ -7,6 +7,14 @@ import { joinBusiness } from "../packages/queries.js";
 
 export const ACTIVE: BookingStatus[] = ["confirmed", "preparing", "in_progress"];
 
+/** For `$group` stages: the event is done and the customer still has to pay. */
+export const isAwaitingPayment = {
+  $and: [
+    { $eq: ["$status", "completed"] },
+    { $not: [{ $in: ["$paymentStatus", ["paid", "refunded"]] }] },
+  ],
+};
+
 /** The tabs people see. Each one covers one or more statuses. */
 const groups = {
   all: {},
@@ -15,7 +23,7 @@ const groups = {
   upcoming: { status: { $in: ["confirmed", "preparing"] } },
   ongoing: { status: "in_progress" },
   completed: { status: "completed" },
-  unpaid: { status: "completed", paymentStatus: { $ne: "paid" } },
+  unpaid: { status: "completed", paymentStatus: { $nin: ["paid", "refunded"] } },
   rejected: { status: "rejected" },
   cancelled: { status: "cancelled" },
 } satisfies Record<string, Filter<BookingDoc>>;
@@ -39,13 +47,13 @@ export const joinCustomer = [
 
 const joinPeople = [...joinCustomer, ...joinBusiness];
 
-/** Always pass the owner: `{ customerId }` or `{ managerId }`. */
+/** Pass the owner, `{ customerId }` or `{ managerId }`. Only the admin may leave it open. */
 export function listBookings(owner: Filter<BookingDoc>, query: unknown) {
   const { group, page, limit } = bookingQuery.parse(query);
   const byEventDate = ["active", "upcoming", "ongoing"].includes(group);
 
   return findPage(bookings, {
-    match: { ...owner, ...groups[group] },
+    match: { $and: [owner, groups[group]] },
     sort: byEventDate ? { eventAt: 1, _id: 1 } : { createdAt: -1, _id: 1 },
     stages: [...joinPeople, { $unset: ["package.menu", "history"] }],
     page,
@@ -65,13 +73,13 @@ export async function findBooking(filter: Filter<BookingDoc>) {
  */
 export async function moveBooking(
   filter: Filter<BookingDoc>,
-  from: BookingStatus,
+  from: BookingStatus | BookingStatus[],
   to: BookingStatus,
   changes: Partial<BookingDoc> = {},
 ) {
   const now = new Date();
   const { matchedCount } = await bookings.updateOne(
-    { ...filter, status: from },
+    { ...filter, status: { $in: [from].flat() } },
     {
       $set: { ...changes, status: to, updatedAt: now },
       $push: { history: { status: to, at: now } },

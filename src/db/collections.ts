@@ -71,6 +71,8 @@ export interface PackageDoc {
   isAvailable: boolean;
   /** Set by the admin: hides a misleading package from the public. */
   isHidden: boolean;
+  /** Set while the manager's account is deactivated. */
+  isSuspended?: boolean;
   /** Set instead of deleting, so old bookings keep their package. */
   archivedAt: Date | null;
   createdAt: Date;
@@ -120,6 +122,8 @@ export interface BookingDoc {
   paymentStatus: PaymentStatus;
   history: { status: BookingStatus; at: Date }[];
   rejectionReason?: string;
+  /** Set when the admin cancels the booking. */
+  cancellationReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -163,6 +167,7 @@ export const contactMessages =
 export async function createIndexes() {
   await Promise.all([
     users.createIndex({ email: 1 }, { unique: true }),
+    users.createIndex({ role: 1, createdAt: -1 }),
     businesses.createIndex({ managerId: 1 }, { unique: true }),
     categories.createIndex({ slug: 1 }, { unique: true }),
     packages.createIndex({ managerId: 1 }),
@@ -170,6 +175,8 @@ export async function createIndexes() {
     bookings.createIndex({ code: 1 }, { unique: true }),
     bookings.createIndex({ customerId: 1, createdAt: -1 }),
     bookings.createIndex({ managerId: 1, status: 1, eventAt: 1 }),
+    bookings.createIndex({ status: 1, createdAt: -1 }),
+    payments.createIndex({ status: 1, paidAt: -1 }),
     payments.createIndex({ transactionId: 1 }, { unique: true }),
     payments.createIndex({ customerId: 1, createdAt: -1 }),
     payments.createIndex({ managerId: 1, createdAt: -1 }),

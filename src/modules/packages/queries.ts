@@ -6,6 +6,7 @@ export const publicPackages: Filter<PackageDoc> = {
   isAvailable: true,
   isHidden: false,
   archivedAt: null,
+  isSuspended: { $ne: true },
 };
 
 export const joinCategory = [
