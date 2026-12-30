@@ -1,100 +1,22 @@
-import { createServer, type Server } from "node:http";
-import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
+import { generateKeyPair } from "jose";
 import { ObjectId } from "mongodb";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app } from "../src/app.js";
-import { closeDb, db } from "../src/db/client.js";
+import { db } from "../src/db/client.js";
+import { packages, users } from "../src/db/collections.js";
 import {
-  categories,
-  createIndexes,
-  packages,
-  users,
-  type PackageDoc,
-  type Role,
-} from "../src/db/collections.js";
-
-const CLIENT_URL = "http://localhost:43110";
-let keyServer: Server;
-let privateKey: CryptoKey;
-const ids = {} as Record<Role, ObjectId>;
-const categoryId = new ObjectId();
-const now = new Date();
-
-const makePackage = (changes: Partial<PackageDoc> = {}): PackageDoc => ({
-  _id: new ObjectId(),
-  managerId: ids.manager,
   categoryId,
-  name: "Test Feast",
-  summary: "Short text",
-  description: "Long text",
-  images: ["/images/a.webp"],
-  pricePerPerson: 500,
-  minGuests: 20,
-  menu: [{ id: "1", name: "Polao", description: "Rice", course: "Main Course" }],
-  extras: [],
-  isFeatured: false,
-  isAvailable: true,
-  isHidden: false,
-  archivedAt: null,
-  createdAt: now,
-  updatedAt: now,
-  ...changes,
-});
+  clearTestData,
+  ids,
+  makePackage,
+  now,
+  startTestData,
+  tokenFor,
+} from "./helpers.js";
 
-async function tokenFor(
-  id: ObjectId,
-  { issuer = CLIENT_URL, audience = "caterpro-api", expires = "5m", key = privateKey } = {},
-) {
-  const token = await new SignJWT({ role: "admin" }) // a role claim must be ignored
-    .setProtectedHeader({ alg: "EdDSA", kid: "test" })
-    .setSubject(id.toHexString())
-    .setIssuer(issuer)
-    .setAudience(audience)
-    .setIssuedAt()
-    .setExpirationTime(expires)
-    .sign(key);
-  return `Bearer ${token}`;
-}
-
-beforeAll(async () => {
-  const pair = await generateKeyPair("EdDSA");
-  privateKey = pair.privateKey;
-  const jwk = { ...(await exportJWK(pair.publicKey)), kid: "test", alg: "EdDSA" };
-  keyServer = createServer((_req, res) => {
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ keys: [jwk] }));
-  });
-  await new Promise<void>((done) => keyServer.listen(43110, done));
-
-  await createIndexes();
-  for (const role of ["customer", "manager", "admin"] as const) {
-    ids[role] = new ObjectId();
-    await users.insertOne({
-      _id: ids[role],
-      name: `Test ${role}`,
-      email: `${role}@example.test`,
-      role,
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-  await categories.insertOne({
-    _id: categoryId,
-    name: "Wedding",
-    slug: "wedding",
-    description: "Wedding food",
-    image: "/images/w.webp",
-    createdAt: now,
-  });
-});
-
-afterAll(async () => {
-  await db.dropDatabase();
-  await closeDb();
-  keyServer.close();
-});
+beforeAll(startTestData);
+afterAll(clearTestData);
 
 describe("public packages", () => {
   it("shows only packages that can be booked, with working page numbers", async () => {
@@ -124,6 +46,37 @@ describe("public packages", () => {
     await request(app).get("/api/packages/not-an-id").expect(404);
     const res = await request(app).get("/api/packages?page=-5&limit=9999").expect(200);
     expect(res.body.meta.page).toBe(1);
+  });
+});
+
+describe("package search", () => {
+  const names = async (query: string) => {
+    const res = await request(app).get(`/api/packages?${query}`).expect(200);
+    return res.body.data.map((item: { name: string }) => item.name);
+  };
+
+  beforeAll(async () => {
+    await packages.deleteMany({});
+    await packages.insertMany([
+      makePackage({ name: "Royal Kacchi", pricePerPerson: 900 }),
+      makePackage({ name: "Office Lunch (50%)", pricePerPerson: 300, categoryId: new ObjectId() }),
+      makePackage({ name: "Kacchi Lite", pricePerPerson: 600 }),
+      makePackage({ name: "Hidden Kacchi", isHidden: true }),
+    ]);
+  });
+
+  it("filters by name, category and price, and sorts by price", async () => {
+    expect(await names("search=kacchi&sort=price-asc")).toEqual(["Kacchi Lite", "Royal Kacchi"]);
+    expect(await names("sort=price-desc")).toEqual(["Royal Kacchi", "Kacchi Lite", "Office Lunch (50%)"]);
+    expect(await names("category=wedding&minPrice=700&maxPrice=")).toEqual(["Royal Kacchi"]);
+    expect(await names("minPrice=300&maxPrice=600&sort=price-asc")).toEqual(["Office Lunch (50%)", "Kacchi Lite"]);
+    expect(await names("category=unknown")).toEqual([]);
+  });
+
+  it("treats special characters as text and ignores broken values", async () => {
+    expect(await names("search=(50%25)")).toEqual(["Office Lunch (50%)"]);
+    expect(await names("search=.*")).toEqual([]);
+    expect(await names("minPrice=abc&sort=evil&search[$ne]=x")).toHaveLength(3);
   });
 });
 

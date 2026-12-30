@@ -1,8 +1,10 @@
 import { Router } from "express";
+import type { Filter, Sort } from "mongodb";
 import { z } from "zod";
-import { packages } from "../../db/collections.js";
+import { categories, packages, type PackageDoc } from "../../db/collections.js";
 import { notFound } from "../../http/errors.js";
 import { toObjectId } from "../../http/object-id.js";
+import { findPage, pageQuery } from "../../http/pagination.js";
 import {
   cardFields,
   joinBusiness,
@@ -12,32 +14,50 @@ import {
 
 export const packageRoutes = Router();
 
-const listQuery = z.object({
-  page: z.coerce.number().int().min(1).max(10_000).catch(1),
-  limit: z.coerce.number().int().min(1).max(24).catch(9),
+const price = z.coerce.number().min(0).max(1_000_000);
+
+const listQuery = pageQuery.extend({
+  search: z.string().trim().max(80).catch(""),
+  category: z.string().trim().max(60).catch(""),
+  // An empty box in the filter form means "no limit", not zero
+  minPrice: z.preprocess((value) => value || undefined, price.optional()).catch(undefined),
+  maxPrice: z.preprocess((value) => value || undefined, price.optional()).catch(undefined),
+  sort: z.enum(["newest", "price-asc", "price-desc"]).catch("newest"),
 });
 
+const sortOrders: Record<z.infer<typeof listQuery>["sort"], Sort> = {
+  newest: { createdAt: -1, _id: 1 },
+  "price-asc": { pricePerPerson: 1, _id: 1 },
+  "price-desc": { pricePerPerson: -1, _id: 1 },
+};
+
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 packageRoutes.get("/", async (req, res) => {
-  const { page, limit } = listQuery.parse(req.query);
+  const { search, category, minPrice, maxPrice, sort, page, limit } = listQuery.parse(req.query);
+  const match: Filter<PackageDoc> = { ...publicPackages };
 
-  const [data, total] = await Promise.all([
-    packages
-      .aggregate([
-        { $match: publicPackages },
-        { $sort: { createdAt: -1, _id: 1 } },
-        { $skip: (page - 1) * limit },
-        { $limit: limit },
-        ...joinCategory,
-        cardFields,
-      ])
-      .toArray(),
-    packages.countDocuments(publicPackages),
-  ]);
+  if (search) match.name = { $regex: escapeRegex(search), $options: "i" };
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    match.pricePerPerson = {
+      ...(minPrice !== undefined && { $gte: minPrice }),
+      ...(maxPrice !== undefined && { $lte: maxPrice }),
+    };
+  }
+  if (category) {
+    const found = await categories.findOne({ slug: category }, { projection: { _id: 1 } });
+    match.categoryId = { $in: found ? [found._id] : [] };
+  }
 
-  res.json({
-    data,
-    meta: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
-  });
+  res.json(
+    await findPage(packages, {
+      match,
+      sort: sortOrders[sort],
+      stages: [...joinCategory, cardFields],
+      page,
+      limit,
+    }),
+  );
 });
 
 packageRoutes.get("/featured", async (_req, res) => {
