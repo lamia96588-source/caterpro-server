@@ -6,6 +6,7 @@ import { categories, packages, type PackageDoc } from "../../db/collections.js";
 import { notFound } from "../../http/errors.js";
 import { toObjectId } from "../../http/object-id.js";
 import { findPage, pageQuery } from "../../http/pagination.js";
+import { listReviews } from "../reviews/reviews.js";
 import {
   cardFields,
   joinBusiness,
@@ -87,4 +88,8 @@ packageRoutes.get("/:id", async (req, res) => {
 
   if (!data) throw notFound("This package");
   res.json({ data });
+});
+
+packageRoutes.get("/:id/reviews", async (req, res) => {
+  res.json(await listReviews(toObjectId(req.params.id, "This package"), req.query));
 });
