@@ -3,7 +3,16 @@
 REST API for CaterPro, a platform for finding and booking catering services.
 Built with Express 5, TypeScript and MongoDB.
 
-The website is in [caterpro-client](https://github.com/lamia96588-source/caterpro-client).
+- Live API: added after the first deployment
+- Website repository: [caterpro-client](https://github.com/lamia96588-source/caterpro-client)
+
+## Key features
+
+- Packages, bookings, payments, reviews, notifications and messages for three roles
+- Search, filters, sorting and pages in MongoDB
+- Card payment with Stripe, checked on the server
+- A Gemini assistant that can only recommend packages from the database
+- Admin figures from aggregation pipelines
 
 ## Run it
 
@@ -100,3 +109,25 @@ cards come from the database. An answer that mentions any other amount is replac
 - Customers and managers can reach only their own bookings, packages and payments.
 - No endpoint lets a manager or an admin set a payment status.
 - Only an admin can give the manager or admin role. A deactivated account is logged out, and its packages leave the site.
+
+## Deploy on Vercel
+
+1. In MongoDB Atlas, make a cluster in Mumbai and a database user, and allow access from anywhere (`0.0.0.0/0`), because Vercel has no fixed address.
+2. Import this repository. Vercel finds Express by itself.
+3. Add the values from `.env.example`, except `PORT` and `SEED_PASSWORD`. `CLIENT_URL` is the address of the website.
+4. Run `npm run seed` once with the Atlas `MONGODB_URI`.
+5. In Stripe, add a webhook to `<API address>/api/payments/webhook` with the three events above, and save its secret as `STRIPE_WEBHOOK_SECRET`.
+
+## npm packages
+
+| Package | Used for |
+| --- | --- |
+| express, cors, helmet | The API, allowed origin and safe headers |
+| mongodb | Database |
+| jose | Checking login tokens |
+| zod | Checking requests and environment values |
+| stripe | Payment |
+| dotenv | Reading `.env` |
+| typescript, tsx | Language and scripts |
+| vitest, supertest, mongodb-memory-server | Tests |
+| better-auth | Password hashes for the demo accounts |
