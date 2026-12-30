@@ -6,6 +6,7 @@ import {
   categories,
   createIndexes,
   users,
+  type BookingDoc,
   type PackageDoc,
   type Role,
 } from "../src/db/collections.js";
@@ -37,6 +38,18 @@ export const makePackage = (changes: Partial<PackageDoc> = {}): PackageDoc => ({
   updatedAt: now,
   ...changes,
 });
+
+export const makeBooking = (changes: Partial<BookingDoc> = {}): BookingDoc => {
+  const _id = new ObjectId();
+  return {
+    _id, code: `CP-${_id}`, customerId: ids.customer, managerId: ids.manager, packageId: new ObjectId(),
+    package: { name: "Feast", image: "/images/a.webp", pricePerPerson: 500, menu: [] },
+    eventType: "Wedding", eventAt: new Date(Date.now() + 5 * 86_400_000), location: "Dhanmondi, Dhaka",
+    phone: "01700000000", guests: 100, instructions: "", totalAmount: 50_000, status: "pending",
+    paymentStatus: "pending", history: [{ status: "pending", at: now }], createdAt: now, updatedAt: now,
+    ...changes,
+  };
+};
 
 export async function tokenFor(
   id: ObjectId,
