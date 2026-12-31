@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
+import { env } from "../../config/env.js";
 import { limitRequests } from "../../http/rate-limit.js";
+import { answerFromCatalogue } from "./built-in.js";
 import { describeCatalogue, loadCatalogue } from "./catalogue.js";
 import { askGemini } from "./gemini.js";
 import { hasOnlyRealPrices } from "./prices.js";
@@ -60,10 +62,12 @@ assistantRoutes.post("/", limitRequests("assistant", 20, 10), async (req, res) =
   const catalogue = await loadCatalogue();
   const start = messages.findIndex(({ role }) => role === "user");
 
-  const answer = await askGemini(
-    `${RULES}\n\nPACKAGES:\n${describeCatalogue(catalogue)}`,
-    messages.slice(start),
-  );
+  const answer = env.GEMINI_API_KEY
+    ? await askGemini(
+        `${RULES}\n\nPACKAGES:\n${describeCatalogue(catalogue)}`,
+        messages.slice(start),
+      )
+    : answerFromCatalogue(messages, catalogue);
 
   // Prices and links on the cards come from the database, never from the model
   const chosen = [...new Set(answer.packages)]

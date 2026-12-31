@@ -4,7 +4,7 @@ const AMOUNT =
   /(?:BDT|Tk\.?|Taka|৳)\s*([\d,]*\d(?:\.\d+)?)|([\d,]*\d(?:\.\d+)?)\s*(?:BDT|Tk\b|taka|৳|টাকা)/gi;
 
 const BANGLA_ZERO = 0x09e6;
-const toLatinDigits = (text: string) =>
+export const toLatinDigits = (text: string) =>
   text.replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - BANGLA_ZERO));
 
 const toNumber = (text: string) => Number(text.replaceAll(",", ""));

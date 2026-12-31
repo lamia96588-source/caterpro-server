@@ -11,7 +11,7 @@ Built with Express 5, TypeScript and MongoDB.
 - Packages, bookings, payments, reviews, notifications and messages for three roles
 - Search, filters, sorting and pages in MongoDB
 - Card payment with Stripe, checked on the server
-- A Gemini assistant that can only recommend packages from the database
+- A chat assistant (Gemini, or built-in rules without a key) that recommends only packages from the database
 - Admin figures from aggregation pipelines
 
 ## Run it
@@ -96,9 +96,13 @@ A full refund made in the Stripe dashboard is saved here through the last one.
 
 ## CaterPro Assistant
 
-The chatbot uses Gemini. Put `GEMINI_API_KEY` in `.env`. The model gets the packages
+With `GEMINI_API_KEY` in `.env`, the chatbot uses Gemini. The model gets the packages
 that are on sale now and answers with package codes. Names, prices and totals on the
 cards come from the database. An answer that mentions any other amount is replaced.
+
+Without a key, the chatbot answers from `built-in.ts`. That is plain code, not AI: it
+reads the event type, guests, budget and dishes from the question and compares them
+with the packages on sale.
 
 ## Security
 
