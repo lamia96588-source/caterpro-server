@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
+import { connectDb } from "./db/client.js";
 import { errorHandler, unknownRoute } from "./http/errors.js";
 import { accountRoutes } from "./modules/account/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
@@ -23,6 +24,10 @@ if (process.env.VERCEL) app.set("trust proxy", 1);
 
 app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL }));
+app.use("/api", async (_req, _res, next) => {
+  await connectDb();
+  next();
+});
 // Stripe signs the exact bytes, so this route must run before the JSON parser
 app.post("/api/payments/webhook", express.raw({ type: "application/json" }), stripeWebhook);
 app.use(express.json({ limit: "200kb" }));
